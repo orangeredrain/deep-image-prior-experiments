@@ -1,0 +1,5 @@
+"file","source_path","left","top","width","height","source"
+"dev.png","CBSD68/0000.png","112","32","256","256","https://github.com/clausmichele/CBSD68-dataset/tree/master/CBSD68/original_png"
+"test1.png","CBSD68/0023.png","112","32","256","256","https://github.com/clausmichele/CBSD68-dataset/tree/master/CBSD68/original_png"
+"test2.png","Set14/monarch.bmp","256","128","256","256","https://github.com/cszn/DnCNN/tree/master/testsets/Set14"
+"test3.png","Urban100/img_030.png","212","384","256","256","https://huggingface.co/datasets/eugenesiow/Urban100/resolve/main/data/Urban100_HR.tar.gz"
