@@ -1,0 +1,144 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+% CVPR-style course milestone. Run pdfLaTeX twice from the repository root.
+% Measurements from snapshot ef102e7. All figure paths refer to tracked files.
+\usepackage[letterpaper,textwidth=6.875in,textheight=8.875in,top=1in,columnsep=0.3125in]{geometry}
+\usepackage{times,amsmath,graphicx,booktabs,caption}
+\usepackage[small,bf]{titlesec}
+\usepackage[hidelinks]{hyperref}
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{10pt}{5pt}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlength{\parindent}{1em}
+\setlength{\emergencystretch}{1em}
+\raggedbottom
+\newcommand{\sample}[2]{\includegraphics[width=.315\columnwidth]{task1/results/#1/#2.png}}
+\begin{document}
+\twocolumn[{%
+\centering
+{\LARGE\bfseries Deep Image Prior for Image Restoration\par}
+\vspace{8pt}
+{\large Hongyu Chen\qquad Qicheng Gao\qquad Zihang Zeng\par}
+\vspace{3pt}
+Peking University\quad $\cdot$\quad Computer Vision Project Milestone\par
+\vspace{15pt}
+}]
+
+\section{Introduction}
+A network trained to reproduce a single noisy photograph can recover a cleaner image before it learns to reproduce the noise. Deep Image Prior (DIP)~\cite{dip} uses the architecture of a randomly initialized convolutional network as a prior for this reconstruction. The difficulty is deciding when to stop. A lower loss on the noisy photograph can coincide with a worse reconstruction of the underlying scene.
+
+We study how well DIP restores images under three types of degradation. For denoising, we ask whether changes in the network output can identify a useful checkpoint without a clean reference, and how that choice changes when the noise standard deviation doubles.
+
+\section{Problem Statement}
+We use four fixed $256\times256$ RGB crops scaled to $[0,1]$. We reserve one CBSD68 crop for development. The test set comprises a mountain lake (CBSD68), a butterfly (Set14) and building windows (Urban100). We keep each task's settings fixed across test images.
+
+\textbf{Denoising.} We add independent Gaussian noise with standard deviation $\sigma/255$ and clip to $[0,1]$. The noisy image is the baseline. We start with $\sigma=25$ and repeat the stopping experiment at $\sigma=50$.
+
+\textbf{Super-resolution.} We reduce each crop to $64\times64$ by antialiased bicubic downsampling and compare the $4\times$ reconstruction with bicubic upsampling.
+
+\textbf{Inpainting.} We remove a central $96\times96$ square. The baseline interpolates each missing row segment linearly between its two observed neighbors.
+
+\textbf{Evaluation.} We clip outputs to $[0,1]$ and report $-10\log_{10}(\mathrm{MSE})$ in dB. We average squared errors over all RGB values in the full image for the first two tasks and inside the hole alone for inpainting.
+
+\newpage
+\section{Technical Approach}
+For each observation $y$, we fit a fresh network $f_\theta$ to a fixed 32-channel random input $z$. At step $t$ the reconstruction is $x_t=f_{\theta_t}(z)$. We minimize
+\[
+  \mathcal L(\theta)=\frac{1}{m}\|A(f_\theta(z))-y\|_2^2,
+\]
+where $A$ is the identity, the same bicubic downsampler, or a restriction to observed pixels. Here $m$ counts observed scalar values, so missing pixels contribute no gradient.
+
+For denoising and super-resolution we use a five-scale encoder--decoder with 128 feature channels and four skip channels per scale. We use Adam with a learning rate of 0.003 for 120 and 1,000 steps, respectively. Inpainting uses a six-scale network without skip connections and 1,000 Adam steps at a learning rate of 0.1.
+
+\medskip
+\noindent\begin{minipage}{\columnwidth}
+\centering
+\setlength{\tabcolsep}{1.5pt}
+\begin{tabular}{@{}ccc@{}}
+\small Baseline & \small DIP & \small Reference \\[2pt]
+\sample{denoising/test1}{noisy}&\sample{denoising/test1}{dip}&\sample{denoising/test1}{clean}\\
+\sample{super_resolution/test2}{bicubic}&\sample{super_resolution/test2}{dip}&\sample{super_resolution/test2}{clean}\\
+\sample{inpainting/test3}{baseline}&\sample{inpainting/test3}{dip}&\sample{inpainting/test3}{clean}
+\end{tabular}
+\captionof{figure}{Fixed-budget results. From top to bottom, we denoise the lake, enlarge the butterfly and fill the central hole in the windows. The last row shows a case where linear interpolation outperforms DIP.}
+\label{fig:restoration}
+\end{minipage}
+
+\clearpage
+\noindent\textbf{Early stopping.}
+We track the exponential moving variance (EMV) of successive outputs~\cite{emv}. With $\alpha=0.1$ and $\mu_0=v_0=0$, we update the mean image and scalar variance at every step:
+\begin{align*}
+ \mu_t &= (1-\alpha)\mu_{t-1}+\alpha x_t,\\
+ v_t &= (1-\alpha)\big[v_{t-1}+\alpha\,\mathrm{MSE}(x_t,\mu_{t-1})\big].
+\end{align*}
+After 60 steps without a new minimum of $v_t$, we freeze the choice at the step that attained the minimum. If the rule never triggers, we use the lowest EMV through step 1,000. We continue all runs to step 1,000 and score saved outputs against the clean crop only after selection. The highest PSNR in that history defines the oracle.
+
+\section{Preliminary Results}
+\noindent\textbf{Fixed budgets.}
+We completed all three restoration tasks. Figure~\ref{fig:restoration} and Table~\ref{tab:tasks} show that the benefit of DIP depends on the scene. For super-resolution, the butterfly gains 3.32 dB over bicubic interpolation, compared with only 0.31 dB for the lake. Inpainting gives the smallest mean gain. On the windows, DIP falls 1.22 dB below interpolation. The central hole leaves no direct evidence for the alignment of edges in its interior.
+
+\medskip
+\noindent\begin{minipage}{\columnwidth}
+\captionof{table}{PSNR (dB) from saved 8-bit images. Each pair compares the baseline (B) and fixed-budget DIP (D). Only the masked region contributes to the last pair.}
+\label{tab:tasks}
+\centering\small
+\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+&\multicolumn{2}{c}{Denoising}&\multicolumn{2}{c}{$4\times$ SR}&\multicolumn{2}{c}{Inpainting}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Scene & B & D & B & D & B & D \\
+\midrule
+Lake      &20.43&29.16&28.65&28.96&17.99&19.63\\
+Butterfly &20.46&27.51&21.48&24.80&10.34&10.71\\
+Windows   &20.53&22.67&19.63&21.04&12.79&11.57\\
+\midrule
+Mean      &20.47&26.45&23.25&24.93&13.71&13.97\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+
+\medskip
+\noindent\textbf{Paired noise levels.}
+For the 1,000-step denoising runs, we scale the same Gaussian samples before clipping and hold initialization, input, optimizer and stopping rule fixed within each pair. At the higher noise level, the oracle peaks earlier on all three images. The mean advantage of EMV over the final output grows from 4.92 to 8.50 dB.
+
+\newpage
+\noindent\begin{minipage}{\columnwidth}
+\captionof{table}{Denoising histories. The decision step $t_d$ follows the selected step $t_s$ by 60 iterations. Scores are PSNR in dB. Final denotes step 1,000. The oracle gap $\Delta$ uses unrounded scores.}
+\label{tab:emv}
+\centering\small
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Scene & $\sigma$ & $t_d$ & $t_s$ & EMV & Oracle & Final & $\Delta$\\
+\midrule
+Lake      &25&250&190&30.07&30.16&23.21&0.09\\
+Butterfly &25&230&170&28.47&28.81&24.23&0.35\\
+Windows   &25&308&248&26.91&27.07&23.25&0.16\\
+\midrule
+Lake      &50&196&136&26.61&27.02&16.03&0.41\\
+Butterfly &50&197&137&25.20&25.29&16.94&0.09\\
+Windows   &50&219&159&22.69&22.70&16.01&0.02\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+
+\medskip
+Table~\ref{tab:emv} shows the largest oracle gap on the lake at $\sigma=50$. PSNR peaked at step 106. EMV selected step 136 and confirmed that choice at step 196. From step 136 to step 1,000, the loss against the noisy image fell from 0.0310 to 0.0065, yet PSNR fell by 10.58 dB. This divergence illustrates why the training loss alone is a poor guide to stopping.
+
+\section{Challenges and Future Work}
+EMV gives one stopping time for an entire image. A smooth patch of sky may already be fitting noise while a textured region is still recovering detail. Output stability alone cannot tell us which process dominates.
+
+We will first check that the short and extended denoising runs agree at step 120 under a common evaluation pipeline. We will then use the development crop to compare the PSNR trajectories of smooth and textured patches. This will test whether differences in the time needed to fit low and high frequencies justify local stopping. High-frequency energy alone is ambiguous because both edges and noise contribute to it.
+
+If the regional peaks differ consistently, we will test whether local output histories can guide checkpoint selection without clean targets. We will keep global EMV as the baseline and freeze any new settings before testing. We also plan to compare structural similarity with PSNR to check whether gains preserve fine detail. With only three test crops, we will report scene-level differences alongside averages.
+
+\begingroup\footnotesize
+\begin{thebibliography}{2}
+\setlength{\itemsep}{1pt}
+\bibitem{dip} D. Ulyanov, A. Vedaldi, and V. Lempitsky.
+Deep Image Prior. In \emph{CVPR}, 2018.
+\bibitem{emv} H. Wang, T. Li, Z. Zhuang, T. Chen, H. Liang, and J. Sun.
+Early Stopping for Deep Image Prior. \emph{TMLR}, 2023.
+\end{thebibliography}
+\endgroup
+\end{document}
