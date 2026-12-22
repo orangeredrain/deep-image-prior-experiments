@@ -74,7 +74,7 @@ After 60 steps without a new minimum of $v_t$, we freeze the choice at the step 
 
 \section{Preliminary Results}
 \noindent\textbf{Fixed budgets.}
-We completed all three restoration tasks. Figure~\ref{fig:restoration} and Table~\ref{tab:tasks} show that the benefit of DIP depends on the scene. For super-resolution, the butterfly gains 3.32 dB over bicubic interpolation, compared with only 0.31 dB for the lake. Inpainting gives the smallest mean gain. On the windows, DIP falls 1.22 dB below interpolation. The central hole leaves no direct evidence for the alignment of edges in its interior.
+We completed all three restoration tasks. Figure~\ref{fig:restoration} and Table~\ref{tab:tasks} show that the benefit of DIP depends on the scene. For super-resolution, the butterfly gains 3.32 dB over bicubic interpolation, compared with only 0.31 dB for the lake. Inpainting gives the smallest mean gain. On the windows, DIP falls 1.2 dB below interpolation. The central hole leaves no direct evidence for the alignment of edges in its interior.
 
 \medskip
 \noindent\begin{minipage}{\columnwidth}
@@ -128,9 +128,9 @@ Table~\ref{tab:emv} shows the largest oracle gap on the lake at $\sigma=50$. PSN
 \section{Challenges and Future Work}
 EMV gives one stopping time for an entire image. A smooth patch of sky may already be fitting noise while a textured region is still recovering detail. Output stability alone cannot tell us which process dominates.
 
-We will first check that the short and extended denoising runs agree at step 120 under a common evaluation pipeline. We will then use the development crop to compare the PSNR trajectories of smooth and textured patches. This will test whether differences in the time needed to fit low and high frequencies justify local stopping. High-frequency energy alone is ambiguous because both edges and noise contribute to it.
+On the windows crop, the saved image at step 120 scores 22.67 dB, while the extended run logs 23.28 dB at the same step. We will reconcile these measurements by scoring both outputs from a single run at the same precision. We will then use the development crop to compare the PSNR trajectories of smooth and textured patches. We will test whether spectral bias, the tendency to fit some frequencies earlier than others, leads to different optimal stopping times across regions. High-frequency energy alone is ambiguous because both edges and noise contribute to it.
 
-If the regional peaks differ consistently, we will test whether local output histories can guide checkpoint selection without clean targets. We will keep global EMV as the baseline and freeze any new settings before testing. We also plan to compare structural similarity with PSNR to check whether gains preserve fine detail. With only three test crops, we will report scene-level differences alongside averages.
+If the regional peaks differ consistently, we will test whether local output histories can guide checkpoint selection without clean targets. We will keep global EMV as the baseline and freeze any new settings before testing. We may also compare structural similarity (SSIM) with PSNR to check whether gains preserve fine detail. With only three test crops, we will report scene-level differences alongside averages.
 
 \begingroup\footnotesize
 \begin{thebibliography}{2}
