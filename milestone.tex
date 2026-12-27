@@ -16,10 +16,13 @@
 \twocolumn[{%
 \centering
 {\LARGE\bfseries Deep Image Prior for Image Restoration\par}
-\vspace{8pt}
-{\large Hongyu Chen\qquad Qicheng Gao\qquad Zihang Zeng\par}
 \vspace{3pt}
-Peking University\quad $\cdot$\quad Computer Vision Project Milestone\par
+{\large\itshape Computer Vision Project Milestone\par}
+\vspace{8pt}
+{\large Hongyu Chen\textsuperscript{1}\qquad Qicheng Gao\textsuperscript{2}\qquad Zihang Zeng\textsuperscript{2}\par}
+\vspace{3pt}
+\textsuperscript{1}School of Electronics Engineering and Computer Science\qquad
+\textsuperscript{2}Yuanpei College\par
 \vspace{15pt}
 }]
 
@@ -41,13 +44,15 @@ We use four fixed $256\times256$ RGB crops scaled to $[0,1]$. We reserve one CBS
 
 \newpage
 \section{Technical Approach}
+We wrote the PyTorch code for the networks, stopping criterion and evaluation from scratch. Our network design closely follows Ulyanov et al.~\cite{dip}.
+
 For each observation $y$, we fit a fresh network $f_\theta$ to a fixed 32-channel random input $z$. At step $t$ the reconstruction is $x_t=f_{\theta_t}(z)$. We minimize
 \[
   \mathcal L(\theta)=\frac{1}{m}\|A(f_\theta(z))-y\|_2^2,
 \]
 where $A$ is the identity, the same bicubic downsampler, or a restriction to observed pixels. Here $m$ counts observed scalar values, so missing pixels contribute no gradient.
 
-For denoising and super-resolution we use a five-scale encoder--decoder with 128 feature channels and four skip channels per scale. We use Adam with a learning rate of 0.003 for 120 and 1,000 steps, respectively. Inpainting uses a six-scale network without skip connections and 1,000 Adam steps at a learning rate of 0.1.
+For denoising and super-resolution we use a five-scale encoder--decoder with 128 feature channels and four skip channels per scale. We use Adam with a learning rate of 0.003 for 120 and 1,000 steps, respectively. After poor initial results on the central hole, we switched to a six-scale network without skip connections for inpainting. We train it for 1,000 Adam steps at a learning rate of 0.1.
 
 \medskip
 \noindent\begin{minipage}{\columnwidth}
@@ -65,7 +70,7 @@ For denoising and super-resolution we use a five-scale encoder--decoder with 128
 
 \clearpage
 \noindent\textbf{Early stopping.}
-We track the exponential moving variance (EMV) of successive outputs~\cite{emv}. With $\alpha=0.1$ and $\mu_0=v_0=0$, we update the mean image and scalar variance at every step:
+We implement the exponential moving variance (EMV) criterion of Wang et al.~\cite[Appendix A.4]{emv}. With $\alpha=0.1$ and $\mu_0=v_0=0$, we update the mean image and scalar variance at every step:
 \begin{align*}
  \mu_t &= (1-\alpha)\mu_{t-1}+\alpha x_t,\\
  v_t &= (1-\alpha)\big[v_{t-1}+\alpha\,\mathrm{MSE}(x_t,\mu_{t-1})\big].
@@ -126,11 +131,15 @@ Windows   &50&219&159&22.69&22.70&16.01&0.02\\
 Table~\ref{tab:emv} shows the largest oracle gap on the lake at $\sigma=50$. PSNR peaked at step 106. EMV selected step 136 and confirmed that choice at step 196. From step 136 to step 1,000, the loss against the noisy image fell from 0.0310 to 0.0065, yet PSNR fell by 10.58 dB. This divergence illustrates why the training loss alone is a poor guide to stopping.
 
 \section{Challenges and Future Work}
-EMV gives one stopping time for an entire image. A smooth patch of sky may already be fitting noise while a textured region is still recovering detail. Output stability alone cannot tell us which process dominates.
+Global EMV comes within 0.41 dB of the best single checkpoint in all six runs. Could different regions benefit from different checkpoints? A network may start fitting noise in a smooth sky while it is still recovering window edges.
 
-On the windows crop, the saved image at step 120 scores 22.67 dB, while the extended run logs 23.28 dB at the same step. We will reconcile these measurements by scoring both outputs from a single run at the same precision. We will then use the development crop to compare the PSNR trajectories of smooth and textured patches. We will test whether spectral bias, the tendency to fit some frequencies earlier than others, leads to different optimal stopping times across regions. High-frequency energy alone is ambiguous because both edges and noise contribute to it.
+\textbf{Spatially adaptive stopping.} On the development crop, we will estimate the potential gain by comparing the best single checkpoint with a reconstruction assembled from each patch's best checkpoint. Both oracles use the clean image only for analysis. If the gain is substantial, we could test whether edge persistence across iterations helps distinguish fine detail from noise and guides local stopping without a clean reference.
 
-If the regional peaks differ consistently, we will test whether local output histories can guide checkpoint selection without clean targets. We will keep global EMV as the baseline and freeze any new settings before testing. We may also compare structural similarity (SSIM) with PSNR to check whether gains preserve fine detail. With only three test crops, we will report scene-level differences alongside averages.
+\textbf{Noise structure.} At matched input PSNR, we could compare white Gaussian noise, blue noise and stripes. Tracking how quickly DIP fits each corruption would test whether coherent stripes persist even when local outputs stabilize.
+
+\textbf{Network architecture.} We could vary skip connections first, then depth or channel width, one at a time. Measuring how long PSNR stays within 0.5 dB of its peak would reveal which designs are less sensitive to stopping time.
+
+We will verify the consistency of the denoising experiments and select hyperparameters for further extensions exclusively on the development image.
 
 \begingroup\footnotesize
 \begin{thebibliography}{2}
@@ -139,6 +148,7 @@ If the regional peaks differ consistently, we will test whether local output his
 Deep Image Prior. In \emph{CVPR}, 2018.
 \bibitem{emv} H. Wang, T. Li, Z. Zhuang, T. Chen, H. Liang, and J. Sun.
 Early Stopping for Deep Image Prior. \emph{TMLR}, 2023.
+\href{https://arxiv.org/abs/2112.06074v4}{arXiv:2112.06074v4}.
 \end{thebibliography}
 \endgroup
 \end{document}
